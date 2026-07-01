@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>CB Sant Josep de Badalona · Coachs per sessió</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --bg:#160f26; --card:#241836; --card-hover:#2e1f44; --text:#ece8f5;
+      --muted:#94a3b8; --accent:#a855f7; --border:#3b2f4d;
+      --lila:#a855f7; --groc:#facc15;
+      --danger:#f87171; --warn:#facc15; --ok:#c084fc;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      background:var(--bg); color:var(--text); padding:24px; line-height:1.5; }
+    header { margin-bottom:20px; display:flex; align-items:center; gap:16px;
+      border-left:6px solid var(--groc); padding-left:14px; }
+    header .logo { height:64px; width:auto; border-radius:8px; flex-shrink:0;
+      background:#fff; padding:4px; }
+    header .htext h1 { font-size:1.5rem; font-weight:800; color:var(--text); }
+    header .htext h1 .club { color:var(--groc); }
+    header .htext p { color:var(--muted); font-size:0.9rem; margin-top:4px; }
+
+    .toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:18px; }
+    .toolbar select { background:var(--card); border:1px solid var(--border); color:var(--text);
+      padding:9px 12px; border-radius:8px; font-size:0.9rem; }
+    .toolbar .sep { flex:1; }
+    .toolbar a.navlink { color:var(--accent); text-decoration:none; font-size:0.88rem;
+      border:1px solid var(--border); padding:9px 14px; border-radius:8px; }
+    .toolbar a.navlink:hover { color:var(--groc); border-color:var(--groc); }
+    .status { color:var(--muted); font-size:0.78rem; }
+
+    h2.section { font-size:1.1rem; font-weight:600; margin:8px 0 6px; }
+    p.hint { color:var(--muted); font-size:0.82rem; margin-bottom:14px; }
+
+    .day-block { background:var(--card); border:1px solid var(--border);
+      border-radius:12px; padding:18px; margin-bottom:20px; }
+    .day-head { display:flex; align-items:baseline; gap:10px; margin-bottom:12px;
+      border-bottom:1px solid var(--border); padding-bottom:10px; }
+    .day-head .date { font-size:1.15rem; font-weight:700; }
+    .day-head .wd { color:var(--accent); font-weight:600; }
+    .day-head .wk { color:var(--muted); font-size:0.82rem; margin-left:auto; }
+
+    .slot-row { display:grid; grid-template-columns:90px 1fr; gap:14px; padding:12px 0;
+      border-bottom:1px solid var(--border); }
+    .slot-row:last-child { border-bottom:none; }
+    .slot-time { font-weight:700; color:var(--groc); font-size:0.95rem; padding-top:2px; }
+    .slot-body { display:flex; flex-direction:column; gap:10px; }
+    .slot-line { display:grid; grid-template-columns:72px auto 1fr; gap:8px; align-items:start; }
+    .slot-line .lbl { color:var(--muted); font-size:0.76rem; text-transform:uppercase;
+      letter-spacing:0.04em; padding-top:4px; }
+    .slot-line .names { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .slot-line .count { padding-top:4px; }
+    .slot-note { margin-top:2px; }
+    .slot-note label { display:block; color:var(--muted); font-size:0.72rem;
+      text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px; }
+    .slot-note textarea { width:100%; box-sizing:border-box; resize:vertical;
+      background:var(--bg); color:var(--text); border:1px solid var(--border);
+      border-radius:8px; padding:8px 10px; font:inherit; font-size:0.88rem; }
+    .slot-note textarea:focus { outline:none; border-color:var(--groc); }
+    .toolbar button.navlink { background:transparent; cursor:pointer; color:var(--accent);
+      text-decoration:none; font-size:0.88rem; border:1px solid var(--border);
+      border-radius:8px; padding:9px 14px; }
+    .toolbar button.navlink:hover { color:var(--groc); border-color:var(--groc); }
+    .badge { padding:3px 10px; border-radius:999px; font-size:0.8rem; font-weight:600; }
+    .badge.coach { background:#2e1f44; color:var(--text); border:1px solid var(--border); }
+    .badge.player { background:#2e1f44; color:var(--lila); }
+    .badge.player.solt { background:#3d3416; color:var(--groc); }
+    .badge.empty { background:transparent; color:var(--muted); border:1px dashed var(--border); font-weight:500; }
+    .badge.hit { outline:2px solid var(--groc); outline-offset:1px; }
+    .toolbar select:disabled { opacity:0.45; cursor:not-allowed; }
+    .count { color:var(--muted); font-size:0.78rem; }
+    .workplan { background:var(--card); border:1px solid var(--border);
+      border-radius:12px; padding:18px; margin-bottom:20px; }
+    .workplan h3 { margin:0 0 12px; font-size:1.05rem; }
+    .workplan ul { list-style:none; margin:0; padding:0; display:flex;
+      flex-direction:column; gap:8px; }
+    .workplan li { display:grid; grid-template-columns:56px 1fr; gap:12px;
+      align-items:baseline; }
+    .workplan .t { font-weight:700; color:var(--groc); }
+    .empty { text-align:center; color:var(--muted); padding:30px; }
+    footer { margin-top:30px; color:var(--muted); font-size:0.8rem; text-align:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <img class="logo" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="Escut CB Sant Josep de Badalona" />
+    <div class="htext">
+      <h1><span class="club">CB Sant Josep de Badalona</span> · Coachs per sessió</h1>
+      <p id="subtitle">Carregant dades…</p>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <select id="filterWeek"><option value="">Totes les setmanes</option></select>
+    <select id="filterCoach"><option value="">Tots els coachs</option></select>
+    <select id="filterPlayer"><option value="">Tots els players</option></select>
+    <button id="clearFilters" class="navlink" style="display:none;">✕ Neteja filtres</button>
+    <button id="cloudBtn" class="navlink" type="button">☁️ Sincronitzar</button>
+    <span class="status" id="status"></span>
+    <span class="sep"></span>
+    <a class="navlink" id="cartellLink" href="#" target="_blank" rel="noopener" download="Tecnis 26.jpeg" style="display:none;">📄 Continguts Tecnificació Individual</a>
+  </div>
+
+  <h2 class="section">Planificació i coachs assignats</h2>
+  <p class="hint">Per cada dia i franja: els <strong>coachs assignats</strong> i els <strong>players</strong> que tindran.
+    <span class="badge player">Lila</span> = setmana completa · <span class="badge player solt">Groc</span> = dia solt.
+    L'assignació es comparteix amb el dashboard.
+    Podeu apuntar el <strong>treball realitzat</strong> a cada franja: es desa i es comparteix automàticament.</p>
+
+  <div id="workplan" class="workplan" style="display:none;">
+    <h3>Continguts Tecnificació</h3>
+    <ul>
+      <li><span class="t">15'</span><span>mecànica de tir</span></li>
+      <li><span class="t">15'</span><span>passada</span></li>
+      <li><span class="t">20'</span><span>finalitzacions</span></li>
+      <li><span class="t">10'</span><span>integrar els 3 continguts anteriors</span></li>
+    </ul>
+  </div>
+
+  <div id="schedule"></div>
+  <div class="empty" id="empty" style="display:none;">No hi ha sessions amb players per a aquesta selecció.</div>
+
+  <footer id="footer"></footer>
+
+  <script>
+    // ===== Configuració i utilitats (compartides amb el dashboard) =====
+    const WEEKDAYS = ["Diumenge","Dilluns","Dimarts","Dimecres","Dijous","Divendres","Dissabte"];
+    const SLOTS = ["18:00","19:00","20:00","21:00"];
+    const SLOT_LABEL = { "18:00":"18-19h","19:00":"19-20h","20:00":"20-21h","21:00":"21-22h" };
+    const SLOT_IDX = { "18:00":0,"19:00":1,"20:00":2,"21:00":3 };
+
+    const WEEK_COLUMNS = [
+      { key:"Setmana 1: De l'1 al 3 de juliol",  days:["07/01/2026","07/02/2026","07/03/2026"], label:"Setmana 1" },
+      { key:"Setmana 2: Del 6 al 10 de juliol",  days:["07/06/2026","07/07/2026","07/08/2026","07/09/2026","07/10/2026"], label:"Setmana 2" },
+      { key:"Setmana 3: Del 13 al 17 de juliol", days:["07/13/2026","07/14/2026","07/15/2026","07/16/2026","07/17/2026"], label:"Setmana 3" },
+      { key:"Setmana 4: Del 20 al 24 de juliol", days:["07/20/2026","07/21/2026","07/22/2026","07/23/2026","07/24/2026"], label:"Setmana 4" },
+      { key:"Setmana 5: Del 27 al 31 de juliol", days:["07/27/2026","07/28/2026","07/29/2026","07/30/2026","07/31/2026"], label:"Setmana 5" },
+    ];
+    const ISO_WEEK = {};
+    WEEK_COLUMNS.forEach(wc=> wc.days.forEach(mdy=>{
+      const [m,d,y]=mdy.split("/");
+      ISO_WEEK[`${y}-${m}-${d}`]=wc.label;
+    }));
+
+    // Mateixes claus que el dashboard → comparteixen assignació i núvol
+    const ASSIGN_KEY = "tecnis-assignments-v1";
+    const GIST_TOKEN_KEY = "tecnis-gist-token";
+    const GIST_ID_KEY = "tecnis-gist-id";
+    const GIST_FILENAME = "assignacions-coachs.json";
+    const NOTES_KEY = "tecnis-sessionnotes-v1";
+    // URL del Cloudflare Worker que desa les notes sense token (vegeu worker/).
+    // Quan està definida, els coachs desen automàticament sense configurar res.
+    // Si es deixa buida, es fa servir el mètode antic (token per coach).
+    const NOTES_WORKER_URL = "";
+    // ID del Gist públic amb l'assignació. Permet que qualsevol coach vegi
+    // l'assignació sense token (els Gists són llegibles per ID sense auth).
+    const DEFAULT_GIST_ID = "532f3367c329c3540d74c957f9c408b8";
+    const gistToken = ()=> localStorage.getItem(GIST_TOKEN_KEY)||"";
+    const gistId = ()=> localStorage.getItem(GIST_ID_KEY)||DEFAULT_GIST_ID;
+
+    let assignments = {};
+    let playerGroups = {}; // override sincronitzat des del dashboard
+    let coachGroups = {}; // "dateISO|slot|coach" -> "1"|"2" (override del dashboard)
+    let sessionNotes = {}; // "dateISO|slot" -> text que escriuen els coachs
+    let enrollments = [];
+    let filterWeek = "";
+    let filterCoach = "";
+    let filterPlayer = "";
+
+    const PARSE_OPTS = { header:true, skipEmptyLines:true, transformHeader:h=>h.replace(/^\uFEFF+/, "").trim() };
+    const COACH_NAME_MAP = { "Pau": "Pau Laviña" };
+    function normalizeCoach(name){ const n=(name||"").trim(); return COACH_NAME_MAP[n] || n; }
+
+    // Excepcions manuals de franja per player+setmana (igual que el dashboard).
+    const PLAYER_SLOT_OVERRIDES = {
+      "Jan Rodríguez González|Setmana 1": "19:00",
+    };
+    function overrideSlot(player, week, slot){
+      return PLAYER_SLOT_OVERRIDES[`${player}|${week}`] || slot;
+    }
+
+    // Grup de treball per defecte de cada player: "1" o "2". Clau: "Nom
+    // Cognoms". El dashboard pot sobreescriure-ho i ho sincronitza pel Gist.
+    const PLAYER_GROUP_DEFAULTS = {
+      // Infantil (18:00)
+      "Adrià Durante Masa": "2",
+      "Alvaro Alvarez Romero": "2",
+      "Elma López Rendón": "2",
+      "Elsa Aranda Carbón": "2",
+      "Joel González Gutiérrez": "2",
+      "Lluc Sabater Deulofeu": "2",
+      "Pau Piè Bilbao": "2",
+      "Roc Arbonès López": "2",
+      // Infantil/Cadet (19:00)
+      "Arnau Albaigés Belsué": "2",
+      "Blai Abrisqueta López": "2",
+      "Demian Amat Sanguino": "2",
+      "Efrén Armenteros Roldán": "2",
+      "Hugo Morales Gómez de Segura": "2",
+      "Hugo Parvez Salvador": "2",
+      "Yago Morales Gómez de Segura": "2",
+      // Cadet/Júnior (20:00)
+      "Ainhoa Espinal lopez": "1",
+      "Aniol Abrisqueta López": "2",
+      "Carla Perramón Navarro": "1",
+      "David Garcia Guerra": "1",
+      "Huàscar Ezcurra Parera": "1",
+      "Ivana Benito Polo": "2",
+      "Jan Benedicto López": "2",
+      "Jan Rodríguez González": "2",
+      "Joana Pla": "1",
+      "Lluc Muñoz Casals": "2",
+      "Luc Ramos Echegaray": "2",
+      "Martina Carrillo Bach": "1",
+      "Martí Ordóñez Pla": "2",
+      "Miquel Lopez Serrano": "2",
+      "Oriol Ortega Alos": "2",
+      "Pol Simón Reyes": "1",
+      "Queralt Gratacós Canals": "2",
+      "Sofía Carabajal Palau": "2",
+      "Sílvia Muñoz Afuera": "2",
+      "Teo Bigas Romo": "2",
+      "Thaïs Sampera Cerdà": "2",
+      // Júnior/Sènior (21:00)
+      "Abril Barrau Puig": "1",
+      "Aina Parera Roca": "2",
+      "Alex Rojas Torres": "2",
+      "Hugo Alvarez Romero": "2",
+      "Ignasi Zanui Mitjana": "2",
+      "Jana Llibre Tossas": "2",
+      "Júlia Planell Cisa": "1",
+      "Karim Garcia": "1",
+      "Laia Cobarsi Sánchez": "2",
+      "Miquel Villarreal Morales": "1",
+      "Oriol Azuaza Sampedro": "2",
+      "Maria Santana": "2",
+    };
+    // Grup d'un player per setmana I franja. Prioritat: manual setmana+franja
+    // ("Nom|Setmana X|18:00") → manual setmana ("Nom|Setmana X") → global antic
+    // ("Nom") → defecte estàtic → "1".
+    function groupOf(name, week, slot){
+      if(week && slot && playerGroups[name+"|"+week+"|"+slot]) return playerGroups[name+"|"+week+"|"+slot];
+      if(week && playerGroups[name+"|"+week]) return playerGroups[name+"|"+week];
+      return playerGroups[name] || PLAYER_GROUP_DEFAULTS[name] || "1";
+    }
+    function groupIsManual(name, week, slot){
+      return !!((week&&slot&&playerGroups[name+"|"+week+"|"+slot]) || (week&&playerGroups[name+"|"+week]) || playerGroups[name]);
+    }
+
+    // Grup de treball del coach per franja. Override del dashboard o, per
+    // defecte, el 1r coach (alfabètic) al Grup 1 i la resta al Grup 2.
+    function coachGroupOf(dateISO, slot, coach, slotCoaches){
+      const k=dateISO+"|"+slot+"|"+coach;
+      if(coachGroups[k]) return coachGroups[k];
+      const sorted=(slotCoaches||[]).slice().sort((a,b)=>a.localeCompare(b));
+      return sorted[0]===coach ? "1" : "2";
+    }
+
+    // Excepcions per dia concret (sincronitzades amb el dashboard).
+    const ENROLLMENT_REMOVALS = [
+      "Joana Pla|2026-07-10|20:00",
+      "Yago Morales Gómez de Segura|2026-07-01|19:00",
+      "Hugo Morales Gómez de Segura|2026-07-01|19:00",
+      "Pau Piè Bilbao|2026-07-03|18:00",
+      "Lluc Sabater Deulofeu|2026-07-03|18:00",
+      "Miquel Lopez Serrano|2026-07-01|20:00",
+      "Miquel Lopez Serrano|2026-07-02|20:00",
+      "Miquel Lopez Serrano|2026-07-03|20:00",
+      // 03/07: la franja de les 18:00 es buida i es mou a les 19:00
+      "Adrià Durante Masa|2026-07-03|18:00",
+      "Elma López Rendón|2026-07-03|18:00",
+      "Elsa Aranda Carbón|2026-07-03|18:00",
+      "Joel González Gutiérrez|2026-07-03|18:00",
+      "Roc Arbonès López|2026-07-03|18:00",
+    ];
+    const ENROLLMENT_ADDITIONS = [
+      { player:"Joana Pla", dateISO:"2026-07-08", slot:"21:00", category:"Cadet/Júnior", week:"Setmana 2" },
+      { player:"Lluc Sabater Deulofeu", dateISO:"2026-07-02", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+      { player:"Pau Piè Bilbao", dateISO:"2026-07-02", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+      { player:"Thaïs Sampera Cerdà", dateISO:"2026-07-08", slot:"21:00", category:"Júnior/Sènior", week:"Setmana 2" },
+      // 03/07: els 5 players de les 18:00 passen a les 19:00
+      { player:"Adrià Durante Masa", dateISO:"2026-07-03", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+      { player:"Elma López Rendón", dateISO:"2026-07-03", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+      { player:"Elsa Aranda Carbón", dateISO:"2026-07-03", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+      { player:"Joel González Gutiérrez", dateISO:"2026-07-03", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+      { player:"Roc Arbonès López", dateISO:"2026-07-03", slot:"19:00", category:"Infantil/Cadet", week:"Setmana 1" },
+    ];
+    function applyEnrollmentExceptions(){
+      const rm=new Set(ENROLLMENT_REMOVALS);
+      enrollments=enrollments.filter(e=>!rm.has(`${e.player}|${e.dateISO}|${e.slot}`));
+      ENROLLMENT_ADDITIONS.forEach(a=>{
+        if(!enrollments.some(e=>e.player===a.player && e.dateISO===a.dateISO && e.slot===a.slot)){
+          enrollments.push({ ...a });
+        }
+      });
+    }
+
+    function isoFromMdy(mdy){ const [m,d,y]=mdy.split("/"); return `${y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`; }
+    function displayFromIso(iso){ const [y,m,d]=iso.split("-"); return `${d}/${m}/${y}`; }
+    function weekdayFromIso(iso){ const [y,m,d]=iso.split("-").map(Number); return WEEKDAYS[new Date(Date.UTC(y,m-1,d)).getUTCDay()]; }
+    function slotFromCell(text){ const m=text&&text.match(/(\d{2}:\d{2})\s*a/); return m?m[1]:null; }
+    function categoryFromCell(text){ const m=text&&text.match(/^(.*?)\s*-\s*\d{2}:\d{2}/); return m?m[1].trim():null; }
+    function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+    function setStatus(msg){ const el=document.getElementById("status"); if(el) el.textContent=msg; }
+
+    function loadPlayers(text){
+      const data=Papa.parse(text,PARSE_OPTS).data;
+      enrollments=[];
+      data.forEach(r=>{
+        const player=`${(r["Nom"]||"").trim()} ${(r["Cognoms"]||"").trim()}`.trim();
+        if(!player) return;
+        WEEK_COLUMNS.forEach(wc=>{
+          const cell=(r[wc.key]||"").trim();
+          if(!cell || cell.toLowerCase()==="no" || cell.toLowerCase()==="cap") return;
+          const baseSlot=slotFromCell(cell);
+          if(!baseSlot) return;
+          const slot=overrideSlot(player, wc.label, baseSlot);
+          const category=categoryFromCell(cell)||"";
+          wc.days.forEach(mdy=>{
+            enrollments.push({ player, dateISO:isoFromMdy(mdy), slot, category, week:wc.label });
+          });
+        });
+      });
+    }
+
+    function loadPlayersSolts(text){
+      if(!text) return;
+      const data=Papa.parse(text,PARSE_OPTS).data;
+      data.forEach(r=>{
+        const player=`${(r["Nom"]||"").trim()} ${(r["Cognoms"]||"").trim()}`.trim();
+        if(!player) return;
+        const cell=(r["Franja horària"]||"").trim();
+        const slot=slotFromCell(cell);
+        if(!slot) return;
+        const category=categoryFromCell(cell)||"";
+        const dies=(r["Dies solts"]||"").trim();
+        if(!dies) return;
+        dies.split(",").forEach(tok=>{
+          const m=tok.match(/(\d{1,2})/);
+          if(!m) return;
+          const day=parseInt(m[1],10);
+          if(!(day>=1 && day<=31)) return;
+          const dateISO=`2026-07-${String(day).padStart(2,"0")}`;
+          const week=ISO_WEEK[dateISO]||"";
+          const finalSlot=overrideSlot(player, week, slot);
+          enrollments.push({ player, dateISO, slot:finalSlot, category, week, solt:true });
+        });
+      });
+    }
+
+    function loadAssignments(){
+      try{
+        const g=localStorage.getItem("tecnis-playergroups-v1");
+        if(g) playerGroups=JSON.parse(g)||{};
+      }catch(e){ /* ignora */ }
+      try{
+        const cg=localStorage.getItem("tecnis-coachgroups-v1");
+        if(cg) coachGroups=JSON.parse(cg)||{};
+      }catch(e){ /* ignora */ }
+      try{
+        const nt=localStorage.getItem(NOTES_KEY);
+        if(nt) sessionNotes=JSON.parse(nt)||{};
+      }catch(e){ /* ignora */ }
+      try{
+        const raw=localStorage.getItem(ASSIGN_KEY);
+        if(raw){ assignments=JSON.parse(raw)||{}; return true; }
+      }catch(e){ /* ignora */ }
+      assignments={};
+      return false;
+    }
+
+    // Llegeix l'assignació del Gist. NO cal token: els Gists són llegibles
+    // per ID sense autenticació, així cada coach veu l'assignació sense
+    // configurar res. Si hi ha token, s'usa (límit de rate més alt).
+    async function gistPull(){
+      const token=gistToken(), id=gistId();
+      if(!id) return false;
+      try{
+        const headers={ "Accept":"application/vnd.github+json" };
+        if(token) headers["Authorization"]="token "+token;
+        // Evita la caché de GitHub/navegador afegint un paràmetre únic.
+        const res=await fetch(`https://api.github.com/gists/${id}?t=${Date.now()}`,{ headers, cache:"no-store" });
+        if(!res.ok) throw new Error("HTTP "+res.status);
+        const data=await res.json();
+        const file=data.files && data.files[GIST_FILENAME];
+        if(!file) throw new Error("fitxer no trobat");
+        const parsed=JSON.parse(file.content);
+        // Format nou: { _ts, assignments, playerGroups }. Antic: assignacions directes.
+        let next=null;
+        if(parsed && parsed.assignments && typeof parsed.assignments==="object"){
+          next=parsed.assignments;
+          if(parsed.playerGroups && typeof parsed.playerGroups==="object") playerGroups=parsed.playerGroups;
+          if(parsed.coachGroups && typeof parsed.coachGroups==="object") coachGroups=parsed.coachGroups;
+          if(parsed.sessionNotes && typeof parsed.sessionNotes==="object"){
+            sessionNotes=parsed.sessionNotes;
+            try{ localStorage.setItem(NOTES_KEY, JSON.stringify(sessionNotes)); }catch(e){}
+          }
+        }
+        else if(parsed && typeof parsed==="object") next=parsed;
+        if(next){
+          assignments=next;
+          populateFilters();
+          render();
+          setStatus("Assignació actualitzada · "+new Date().toLocaleTimeString("ca-ES"));
+        }
+        return true;
+      }catch(e){
+        setStatus("No s'ha pogut carregar l'assignació: "+e.message);
+        return false;
+      }
+    }
+
+    // ¿Hi ha Worker configurat? Si és així, els coachs desen sense token.
+    const hasWorker = ()=> !!NOTES_WORKER_URL;
+
+    // Llegeix les notes des del Worker (sense token).
+    async function workerPull(){
+      try{
+        const res=await fetch(`${NOTES_WORKER_URL}?t=${Date.now()}`,{ cache:"no-store" });
+        if(!res.ok) throw new Error("HTTP "+res.status);
+        const data=await res.json();
+        if(data && data.sessionNotes && typeof data.sessionNotes==="object"){
+          sessionNotes=data.sessionNotes;
+          try{ localStorage.setItem(NOTES_KEY, JSON.stringify(sessionNotes)); }catch(e){}
+        }
+        return true;
+      }catch(e){
+        setStatus("No s'han pogut carregar les notes: "+e.message);
+        return false;
+      }
+    }
+
+    // Desa les notes via Worker (sense token). El Worker fa read-merge-write,
+    // així que només cal enviar-li les notes locals.
+    async function workerPush(){
+      try{
+        const res=await fetch(NOTES_WORKER_URL,{
+          method:"POST",
+          headers:{ "Content-Type":"application/json" },
+          body:JSON.stringify({ sessionNotes })
+        });
+        if(!res.ok) throw new Error("HTTP "+res.status);
+        const data=await res.json();
+        if(data && data.sessionNotes && typeof data.sessionNotes==="object"){
+          sessionNotes=data.sessionNotes;
+          try{ localStorage.setItem(NOTES_KEY, JSON.stringify(sessionNotes)); }catch(e){}
+        }
+        setStatus("Notes desades · "+new Date().toLocaleTimeString("ca-ES"));
+        return true;
+      }catch(e){
+        setStatus("No s'han pogut desar les notes: "+e.message);
+        return false;
+      }
+    }
+
+    // Desa les notes pel millor mètode disponible: Worker (sense token) si està
+    // configurat; si no, Gist amb token (mètode antic).
+    async function saveNotes(){
+      if(hasWorker()) return workerPush();
+      if(gistToken()) return gistPush();
+      setStatus("Nota desada en aquest dispositiu · configura ☁️ per compartir");
+      return false;
+    }
+
+    // Puja al Gist. Cal token (escriptura). Per no trepitjar canvis d'altres
+    // coachs ni del dashboard, primer es rellegeix l'estat remot, s'hi fusionen
+    // NOMÉS les notes de sessió (l'assignació la gestiona el dashboard) i es
+    // torna a desar el document sencer.
+    async function gistPush(){
+      const token=gistToken(), id=gistId();
+      if(!token){ setStatus("Cal configurar el token per desar (clica ☁️ Sincronitzar)"); return false; }
+      try{
+        // 1) Rellegeix l'estat remot més recent.
+        const headers={ "Accept":"application/vnd.github+json", "Authorization":"token "+token };
+        const res=await fetch(`https://api.github.com/gists/${id}?t=${Date.now()}`,{ headers, cache:"no-store" });
+        if(!res.ok) throw new Error("HTTP "+res.status);
+        const data=await res.json();
+        const file=data.files && data.files[GIST_FILENAME];
+        let doc={};
+        if(file){ try{ doc=JSON.parse(file.content)||{}; }catch(e){ doc={}; } }
+        // Normalitza a format nou.
+        if(!doc.assignments && typeof doc==="object" && !doc._ts){ doc={ assignments:doc }; }
+        // 2) Fusiona només les notes locals sobre les remotes.
+        doc.sessionNotes = Object.assign({}, doc.sessionNotes||{}, sessionNotes);
+        sessionNotes = doc.sessionNotes;
+        doc._ts = Date.now();
+        // 3) Desa el document sencer.
+        const body={
+          description:"Assignació de coachs · Tecnificació SantPep",
+          files:{ [GIST_FILENAME]:{ content:JSON.stringify(doc,null,2) } }
+        };
+        const put=await fetch(`https://api.github.com/gists/${id}`,{
+          method:"PATCH", headers, body:JSON.stringify(body)
+        });
+        if(!put.ok) throw new Error("HTTP "+put.status);
+        try{ localStorage.setItem(NOTES_KEY, JSON.stringify(sessionNotes)); }catch(e){}
+        setStatus("Desat al núvol · "+new Date().toLocaleTimeString("ca-ES"));
+        return true;
+      }catch(e){
+        setStatus("No s'ha pogut desar: "+e.message);
+        return false;
+      }
+    }
+
+    // Configura el token (una vegada per dispositiu) i sincronitza.
+    async function cloudConfig(){
+      const cur=gistToken();
+      const t=prompt("Enganxa el teu token de GitHub (permís 'gist') per poder desar les notes.\n\nDeixa-ho buit per treure'l.", cur);
+      if(t===null) return; // cancel·lat
+      const tok=t.trim();
+      if(tok) localStorage.setItem(GIST_TOKEN_KEY, tok);
+      else localStorage.removeItem(GIST_TOKEN_KEY);
+      if(tok){ await gistPull(); await gistPush(); }
+      else setStatus("Token tret · les notes només es desen en aquest dispositiu");
+    }
+
+    // ===== Render =====
+    function populateWeeks(){
+      const sel=document.getElementById("filterWeek");
+      WEEK_COLUMNS.forEach(wc=>{
+        const o=document.createElement("option");
+        o.value=wc.label; o.textContent=wc.label;
+        sel.appendChild(o);
+      });
+      // Per defecte, Setmana 1
+      filterWeek="Setmana 1";
+      sel.value=filterWeek;
+      sel.addEventListener("change",e=>{ filterWeek=e.target.value; populateFilters(); render(); });
+    }
+
+    // Omple els selects de coach i player amb els valors únics presents a les
+    // dades i connecta els esdeveniments de canvi. Es torna a cridar quan
+    // arriben dades noves del Gist per mantenir les llistes al dia.
+    function populateFilters(){
+      const coachSel=document.getElementById("filterCoach");
+      const playerSel=document.getElementById("filterPlayer");
+      const clearBtn=document.getElementById("clearFilters");
+
+      // Només coachs i players de la setmana seleccionada.
+      const inWeek=dateISO=>!filterWeek || ISO_WEEK[dateISO]===filterWeek;
+      const coaches=new Set();
+      Object.entries(assignments).forEach(([key,arr])=>{
+        const dateISO=key.split("|")[0];
+        if(inWeek(dateISO)) (arr||[]).forEach(c=>coaches.add(c));
+      });
+      const players=new Set(enrollments.filter(e=>inWeek(e.dateISO)).map(e=>e.player));
+
+      const fill=(sel,values,keep)=>{
+        const first=sel.querySelector("option");
+        sel.innerHTML="";
+        sel.appendChild(first);
+        [...values].sort((a,b)=>a.localeCompare(b)).forEach(v=>{
+          const o=document.createElement("option");
+          o.value=v; o.textContent=v;
+          sel.appendChild(o);
+        });
+        // Manté la selecció si encara existeix
+        sel.value=(keep && values.has(keep)) ? keep : "";
+      };
+      fill(coachSel, coaches, filterCoach);
+      fill(playerSel, players, filterPlayer);
+      filterCoach=coachSel.value;
+      filterPlayer=playerSel.value;
+
+      if(!coachSel.dataset.bound){
+        coachSel.addEventListener("change",e=>{ filterCoach=e.target.value; render(); });
+        playerSel.addEventListener("change",e=>{ filterPlayer=e.target.value; render(); });
+        clearBtn.addEventListener("click",()=>{
+          filterCoach=""; filterPlayer="";
+          coachSel.value=""; playerSel.value="";
+          render();
+        });
+        coachSel.dataset.bound="1";
+      }
+    }
+
+    function playersFor(dateISO, slot){
+      const wk=ISO_WEEK[dateISO]||"";
+      return enrollments
+        .filter(e=>e.dateISO===dateISO && e.slot===slot)
+        // manual = assignat explícitament des del dashboard per a aquella
+        // setmana (té prioritat i es fixa al grup); si no, grp és el valor per
+        // defecte i es pot equilibrar automàticament.
+        .map(e=>({ name:e.player, solt:!!e.solt, grp:groupOf(e.player,wk,slot), manual:groupIsManual(e.player,wk,slot) }))
+        .sort((a,b)=>a.name.localeCompare(b.name));
+    }
+
+    function render(){
+      const schedule=document.getElementById("schedule");
+      const empty=document.getElementById("empty");
+
+      // El pla de treball només aplica a la Setmana 1.
+      const wp=document.getElementById("workplan");
+      if(wp) wp.style.display = filterWeek==="Setmana 1" ? "" : "none";
+
+      // Mostra el botó de netejar només si hi ha algun filtre de cerca actiu.
+      const searching=!!(filterCoach||filterPlayer);
+      const clearBtn=document.getElementById("clearFilters");
+      if(clearBtn) clearBtn.style.display = searching ? "" : "none";
+
+      // Dies a mostrar: tots els que tenen players o coachs assignats.
+      const dayset=new Set();
+      enrollments.forEach(e=>dayset.add(e.dateISO));
+      Object.keys(assignments).forEach(k=>dayset.add(k.split("|")[0]));
+      let days=[...dayset].filter(Boolean).sort();
+      // Els filtres de coach/player actuen dins de la setmana seleccionada.
+      if(filterWeek) days=days.filter(d=>ISO_WEEK[d]===filterWeek);
+
+      const blocks=[];
+      days.forEach(d=>{
+        const rows=[];
+        SLOTS.forEach(sl=>{
+          const key=d+"|"+sl;
+          const coaches=(assignments[key]||[]).slice().sort((a,b)=>a.localeCompare(b));
+          const players=playersFor(d,sl);
+          if(coaches.length===0 && players.length===0) return; // franja buida
+          // Filtres de coach/player: només mostra franges que hi coincideixin.
+          if(filterCoach && !coaches.includes(filterCoach)) return;
+          if(filterPlayer && !players.some(p=>p.name===filterPlayer)) return;
+          rows.push({ slot:sl, coaches, players });
+        });
+        if(rows.length) blocks.push({ dateISO:d, rows });
+      });
+
+      if(!blocks.length){
+        schedule.innerHTML="";
+        empty.style.display="block";
+        return;
+      }
+      empty.style.display="none";
+
+      schedule.innerHTML=blocks.map(b=>{
+        const head=`<div class="day-head">
+          <span class="date">${displayFromIso(b.dateISO)}</span>
+          <span class="wd">${weekdayFromIso(b.dateISO)}</span>
+          <span class="wk">${ISO_WEEK[b.dateISO]||""}</span>
+        </div>`;
+        const rows=b.rows.map(r=>{
+          const badge = p=>`<span class="badge player${p.solt?" solt":""}${filterPlayer&&p.name===filterPlayer?" hit":""}" title="${p.solt?"Dia solt":"Setmana completa"}">${esc(p.name)}</span>`;
+          const coachBadge = name=>`<span class="badge coach${filterCoach&&name===filterCoach?" hit":""}" title="Coach">${esc(name)}</span>`;
+          // Línia de grup: coach(s) davant dels noms dels players.
+          const groupLine = (lbl, arr, coaches)=> arr.length
+            ? `<div class="slot-line"><span class="lbl">${lbl}</span><span class="count">(${arr.length})</span><span class="names">${(coaches||[]).map(coachBadge).join(" ")}${arr.map(badge).join(" ")}</span></div>`
+            : "";
+          // Coaches per grup segons l'assignació manual (o el repartiment per
+          // defecte: 1r alfabètic al Grup 1, la resta al Grup 2).
+          const c1 = r.coaches.filter(c=>coachGroupOf(b.dateISO,r.slot,c,r.coaches)==="1");
+          const c2 = r.coaches.filter(c=>coachGroupOf(b.dateISO,r.slot,c,r.coaches)!=="1");
+          let playerLines;
+          if(!r.players.length){
+            playerLines = `<div class="slot-line"><span class="lbl">Grup</span><span class="count">(0)</span><span class="names"><span class="badge empty">Sense players</span></span></div>`;
+          } else if(r.players.length <= 5){
+            // 5 players o menys: un sol grup amb tots els coaches assignats
+            playerLines = groupLine("Grup", r.players, r.coaches);
+          } else {
+            // Repartiment en dos grups equilibrats (meitats) RESPECTANT les
+            // assignacions manuals fetes des del dashboard: els players amb
+            // grup manual queden fixats al seu grup; la resta s'equilibra
+            // automàticament fins a omplir cada meitat. Un coach a cada grup:
+            // el 1r al Grup 1, els següents al Grup 2.
+            const half = Math.ceil(r.players.length/2);
+            const g1=[], g2=[], floats=[];
+            r.players.forEach(p=>{
+              if(p.manual && p.grp==="1") g1.push(p);
+              else if(p.manual && p.grp==="2") g2.push(p);
+              else floats.push(p); // grup per defecte → es pot reubicar
+            });
+            // Reparteix els no-fixats: primer omple el Grup 1 fins a la meitat
+            // prioritzant els que tenen "1" per defecte; la resta al Grup 2.
+            const fMarked = floats.filter(p=>p.grp==="1");
+            const fRest   = floats.filter(p=>p.grp!=="1");
+            const ordered = fMarked.concat(fRest);
+            ordered.forEach(p=>{ if(g1.length<half) g1.push(p); else g2.push(p); });
+            // Manté l'ordre alfabètic dins de cada grup
+            g1.sort((a,b)=>a.name.localeCompare(b.name));
+            g2.sort((a,b)=>a.name.localeCompare(b.name));
+            playerLines = groupLine("Grup 1", g1, c1)
+              + groupLine("Grup 2", g2, c2);
+          }
+          const noteKey=b.dateISO+"|"+r.slot;
+          const noteVal=sessionNotes[noteKey]||"";
+          const noteBox=`<div class="slot-note">
+            <label>Treball realitzat a la sessió</label>
+            <textarea data-note="${esc(noteKey)}" rows="2" placeholder="Escriu què heu treballat…">${esc(noteVal)}</textarea>
+          </div>`;
+          return `<div class="slot-row">
+            <div class="slot-time">${SLOT_LABEL[r.slot]}</div>
+            <div class="slot-body">
+              ${playerLines}
+              ${noteBox}
+            </div>
+          </div>`;
+        }).join("");
+        return `<div class="day-block">${head}${rows}</div>`;
+      }).join("");
+
+      // Connecta el desat de les notes de sessió. En sortir del camp (blur),
+      // es desa localment i, si hi ha token, es puja al núvol.
+      schedule.querySelectorAll("textarea[data-note]").forEach(ta=>{
+        ta.addEventListener("blur",()=>{
+          const k=ta.getAttribute("data-note");
+          const v=ta.value.trim();
+          if(v) sessionNotes[k]=v; else delete sessionNotes[k];
+          try{ localStorage.setItem(NOTES_KEY, JSON.stringify(sessionNotes)); }catch(e){}
+          saveNotes();
+        });
+      });
+
+      const totalDays=blocks.length;
+      const totalSlots=blocks.reduce((s,b)=>s+b.rows.length,0);
+      document.getElementById("footer").textContent=
+        `${totalDays} dies · ${totalSlots} franges · Generat ${new Date().toLocaleString("ca-ES")}`;
+    }
+
+    // Extreu el contingut d'un bloc <script id="..."> del HTML del dashboard
+    function extractBlock(html, id){
+      const re=new RegExp(`<script id="${id}"[^>]*>([\\s\\S]*?)<\\/script>`,"i");
+      const m=html.match(re);
+      return m ? m[1].trim() : "";
+    }
+    function extractLogo(html){
+      const m=html.match(/<img class="logo" src="(data:image\/[^"]+)"/i);
+      return m ? m[1] : "";
+    }
+    function extractCartell(html){
+      const m=html.match(/<a id="cartellLink" href="(data:image\/[^"]+)"/i);
+      return m ? m[1] : "";
+    }
+
+    // ===== Arrencada =====
+    function init(){
+      document.getElementById("subtitle").textContent="Tecnificació Juliol 2026 · La Plana";
+      const cloudBtn=document.getElementById("cloudBtn");
+      // Amb Worker configurat no cal token: s'amaga el botó de sincronització.
+      if(cloudBtn){
+        if(hasWorker()) cloudBtn.style.display="none";
+        else cloudBtn.addEventListener("click",cloudConfig);
+      }
+      populateWeeks();
+      loadAssignments();
+      populateFilters();
+      render();
+      // Baixa l'assignació del Gist (sense token). Les notes venen del Worker
+      // si està configurat; si no, ja arriben dins el Gist via gistPull.
+      if(gistId()){
+        setStatus("Carregant assignació…");
+        gistPull().then(()=>{ if(hasWorker()) return workerPull().then(render); });
+      } else {
+        setStatus("Sense assignació disponible");
+      }
+    }
+
+    // Les dades de players viuen incrustades a index.html (única font de
+    // veritat). Les llegim d'allà perquè sempre estiguin sincronitzades.
+    (function start(){
+      fetch("index.html?t="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(html=>{
+        loadPlayers(extractBlock(html,"playersCsv"));
+        loadPlayersSolts(extractBlock(html,"playersSoltsCsv"));
+        applyEnrollmentExceptions();
+        const logo=extractLogo(html);
+        if(logo){ document.querySelector("header .logo").src=logo; }
+        const cartell=extractCartell(html);
+        if(cartell){ const a=document.getElementById("cartellLink"); a.href=cartell; a.style.display=""; }
+        init();
+      }).catch(e=>{
+        setStatus("No s'han pogut carregar les dades: "+e.message);
+        init();
+      });
+    })();
+  </script>
+</body>
+</html>
